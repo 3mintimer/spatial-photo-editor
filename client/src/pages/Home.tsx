@@ -1,28 +1,289 @@
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { APP_LOGO, APP_TITLE } from "@/const";
-import { Streamdown } from 'streamdown';
+import { useState, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ImageCropper } from '@/components/ImageCropper';
+import { loadImage, cropSideBySideImage, downloadBlob, type AspectRatio, type CropArea } from '@/lib/imageUtils';
+import { Upload, Download, Eye, Scissors } from 'lucide-react';
+import { toast } from 'sonner';
+import { APP_TITLE } from '@/const';
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Best Practices, Design Guide and Common Pitfalls
- */
+type ViewMode = 'single' | 'full';
+
 export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('original');
+  const [viewMode, setViewMode] = useState<ViewMode>('single');
+  const [cropArea, setCropArea] = useState<CropArea | null>(null);
+  const [previewBlobs, setPreviewBlobs] = useState<{ left: Blob; right: Blob; combined: Blob } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Use APP_LOGO (as image src) and APP_TITLE if needed
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 画像ファイルのチェック
+    if (!file.type.startsWith('image/')) {
+      toast.error('画像ファイルを選択してください');
+      return;
+    }
+
+    try {
+      const img = await loadImage(file);
+      setImage(img);
+      setPreviewBlobs(null);
+      toast.success('画像を読み込みました');
+    } catch (error) {
+      toast.error('画像の読み込みに失敗しました');
+      console.error(error);
+    }
+  };
+
+  const handleGeneratePreview = async () => {
+    if (!image || !cropArea) {
+      toast.error('画像とトリミング領域が必要です');
+      return;
+    }
+
+    try {
+      const blobs = await cropSideBySideImage(image, cropArea);
+      setPreviewBlobs(blobs);
+      toast.success('プレビューを生成しました');
+    } catch (error) {
+      toast.error('プレビューの生成に失敗しました');
+      console.error(error);
+    }
+  };
+
+  const handleExport = () => {
+    if (!previewBlobs) {
+      toast.error('まずプレビューを生成してください');
+      return;
+    }
+
+    try {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadBlob(previewBlobs.combined, `spatial-photo-${timestamp}.png`);
+      toast.success('画像をダウンロードしました');
+    } catch (error) {
+      toast.error('ダウンロードに失敗しました');
+      console.error(error);
+    }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
-      </main>
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="container py-8">
+        {/* ヘッダー */}
+        <div className="mb-8 text-center">
+          <h1 className="text-4xl font-bold mb-2">{APP_TITLE}</h1>
+          <p className="text-muted-foreground">
+            XREAL Beam Proで撮影した空間写真をトリミングして編集
+          </p>
+        </div>
+
+        {/* メインコンテンツ */}
+        <div className="grid gap-6">
+          {/* ステップ1: 画像アップロード */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Upload className="w-5 h-5" />
+                ステップ1: 画像をアップロード
+              </CardTitle>
+              <CardDescription>
+                Side-by-Side形式の空間写真を選択してください（HEIC、PNG、JPEGなど）
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                variant="outline"
+                className="w-full"
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                画像を選択
+              </Button>
+              {image && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  画像サイズ: {image.width} × {image.height}px
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ステップ2: トリミング設定 */}
+          {image && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Scissors className="w-5 h-5" />
+                  ステップ2: トリミング設定
+                </CardTitle>
+                <CardDescription>
+                  アスペクト比と表示モードを選択し、トリミング範囲をドラッグして調整
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* アスペクト比選択 */}
+                <div className="space-y-2">
+                  <Label>アスペクト比（片目あたり）</Label>
+                  <RadioGroup
+                    value={aspectRatio}
+                    onValueChange={(value) => setAspectRatio(value as AspectRatio)}
+                    className="flex gap-4"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="original" id="original" />
+                      <Label htmlFor="original" className="cursor-pointer">
+                        オリジナル
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="3:4" id="3:4" />
+                      <Label htmlFor="3:4" className="cursor-pointer">
+                        3:4
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="16:9" id="16:9" />
+                      <Label htmlFor="16:9" className="cursor-pointer">
+                        16:9
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                {/* 表示モード選択 */}
+                <div className="space-y-2">
+                  <Label>表示モード</Label>
+                  <RadioGroup
+                    value={viewMode}
+                    onValueChange={(value) => setViewMode(value as ViewMode)}
+                    className="flex gap-4"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="single" id="single" />
+                      <Label htmlFor="single" className="cursor-pointer">
+                        片目モード
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="full" id="full" />
+                      <Label htmlFor="full" className="cursor-pointer">
+                        全体モード
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                {/* クロッパー */}
+                <div className="bg-card rounded-lg p-4 border border-border">
+                  <ImageCropper
+                    image={image}
+                    aspectRatio={aspectRatio}
+                    viewMode={viewMode}
+                    onCropChange={setCropArea}
+                  />
+                  <p className="mt-4 text-sm text-muted-foreground text-center">
+                    トリミング領域をドラッグして位置を調整できます
+                  </p>
+                </div>
+
+                {/* プレビュー生成ボタン */}
+                <Button
+                  onClick={handleGeneratePreview}
+                  className="w-full"
+                  disabled={!cropArea}
+                >
+                  <Eye className="w-4 h-4 mr-2" />
+                  プレビューを生成
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ステップ3: プレビューとエクスポート */}
+          {previewBlobs && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Eye className="w-5 h-5" />
+                  ステップ3: プレビューとエクスポート
+                </CardTitle>
+                <CardDescription>
+                  トリミング結果を確認してダウンロード
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Tabs defaultValue="combined" className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="combined">結合画像</TabsTrigger>
+                    <TabsTrigger value="left">左目</TabsTrigger>
+                    <TabsTrigger value="right">右目</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="combined" className="mt-4">
+                    <img
+                      src={URL.createObjectURL(previewBlobs.combined)}
+                      alt="結合プレビュー"
+                      className="w-full rounded-lg border border-border"
+                    />
+                  </TabsContent>
+                  <TabsContent value="left" className="mt-4">
+                    <img
+                      src={URL.createObjectURL(previewBlobs.left)}
+                      alt="左目プレビュー"
+                      className="w-full rounded-lg border border-border"
+                    />
+                  </TabsContent>
+                  <TabsContent value="right" className="mt-4">
+                    <img
+                      src={URL.createObjectURL(previewBlobs.right)}
+                      alt="右目プレビュー"
+                      className="w-full rounded-lg border border-border"
+                    />
+                  </TabsContent>
+                </Tabs>
+
+                <Button onClick={handleExport} className="w-full" size="lg">
+                  <Download className="w-4 h-4 mr-2" />
+                  ダウンロード
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* フッター */}
+        <div className="mt-12 text-center space-y-4">
+          <div className="border-t border-border pt-8">
+            <h2 className="text-2xl font-bold mb-2">あなたもオリジナルツールを作ってみませんか？</h2>
+            <p className="text-muted-foreground mb-4">
+              このツールはManusを使って作成されました。
+              <br />
+              プログラミング知識がなくても、AIがあなたのアイデアを形にします。
+            </p>
+            <Button asChild variant="default" size="lg">
+              <a
+                href="https://manus.im/invitation/U1EVJ7PZ4GPWGME"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Manusを試してみる
+              </a>
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
