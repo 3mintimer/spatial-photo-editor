@@ -161,12 +161,30 @@ export async function cropSideBySideImage(
  * Blobをダウンロード
  */
 export function downloadBlob(blob: Blob, filename: string) {
+  // Androidでも動作するように改善
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
+  
+  // Androidのためにターゲットを設定
+  a.target = '_blank';
+  
   document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  
+  // クリックイベントを作成
+  const clickEvent = new MouseEvent('click', {
+    view: window,
+    bubbles: true,
+    cancelable: true,
+  });
+  
+  a.dispatchEvent(clickEvent);
+  
+  // クリーンアップを遅延実行
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 100);
 }
