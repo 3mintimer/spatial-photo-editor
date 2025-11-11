@@ -9,7 +9,7 @@ export interface CropArea {
   height: number;
 }
 
-export type AspectRatio = 'original' | '3:4' | '16:9';
+export type AspectRatio = 'original' | '4:3' | '16:9';
 
 /**
  * HEIC画像をPNGに変換
@@ -54,14 +54,14 @@ export function calculateAspectRatio(
   switch (ratio) {
     case 'original':
       return { width: maxWidth, height: maxHeight };
-    case '3:4':
-      // 3:4の比率
-      if (maxWidth / maxHeight > 3 / 4) {
+    case '4:3':
+      // 4:3の比率
+      if (maxWidth / maxHeight > 4 / 3) {
         // 高さ基準
-        return { width: (maxHeight * 3) / 4, height: maxHeight };
+        return { width: (maxHeight * 4) / 3, height: maxHeight };
       } else {
         // 幅基準
-        return { width: maxWidth, height: (maxWidth * 4) / 3 };
+        return { width: maxWidth, height: (maxWidth * 3) / 4 };
       }
     case '16:9':
       // 16:9の比率

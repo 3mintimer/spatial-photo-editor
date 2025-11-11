@@ -149,9 +149,9 @@ export default function Home() {
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="3:4" id="3:4" />
-                      <Label htmlFor="3:4" className="cursor-pointer">
-                        3:4
+                      <RadioGroupItem value="4:3" id="4:3" />
+                      <Label htmlFor="4:3" className="cursor-pointer">
+                        4:3
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -194,9 +194,14 @@ export default function Home() {
                     viewMode={viewMode}
                     onCropChange={setCropArea}
                   />
-                  <p className="mt-4 text-sm text-muted-foreground text-center">
-                    トリミング領域をドラッグして位置を調整できます
-                  </p>
+                  <div className="mt-4 space-y-2">
+                    <p className="text-sm text-muted-foreground text-center">
+                      ■ トリミング領域をドラッグで移動できます
+                    </p>
+                    <p className="text-sm text-muted-foreground text-center">
+                      ■ 青いハンドル（四隅）をドラッグでサイズ変更できます
+                    </p>
+                  </div>
                 </div>
 
                 {/* プレビュー生成ボタン */}
