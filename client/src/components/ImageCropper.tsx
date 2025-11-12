@@ -5,12 +5,13 @@ interface ImageCropperProps {
   image: HTMLImageElement;
   aspectRatio: AspectRatio;
   viewMode: 'single' | 'full';
+  lrOffset: number;
   onCropChange: (cropArea: CropArea) => void;
 }
 
 type DragMode = 'none' | 'move' | 'resize-nw' | 'resize-ne' | 'resize-sw' | 'resize-se';
 
-export function ImageCropper({ image, aspectRatio, viewMode, onCropChange }: ImageCropperProps) {
+export function ImageCropper({ image, aspectRatio, viewMode, lrOffset, onCropChange }: ImageCropperProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [dragMode, setDragMode] = useState<DragMode>('none');
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -68,14 +69,26 @@ export function ImageCropper({ image, aspectRatio, viewMode, onCropChange }: Ima
       y: (displayHeight - cropHeight) / 2,
       width: cropWidth,
       height: cropHeight,
-      lrOffset: cropArea.lrOffset || 0,
+      lrOffset: lrOffset,
     };
 
     setCropArea(newCropArea);
     onCropChange(newCropArea);
-  }, [image, aspectRatio, viewMode, onCropChange]);
+  }, [image, aspectRatio, viewMode, lrOffset, onCropChange]);
 
-  // キャンバスの描画
+  // lrOffsetが変更されたときにcropAreaを更新
+  useEffect(() => {
+    if (cropArea.width > 0) {
+      const updatedCropArea = {
+        ...cropArea,
+        lrOffset,
+      };
+      setCropArea(updatedCropArea);
+      onCropChange(updatedCropArea);
+    }
+  }, [lrOffset]);
+
+  // キャンバスに描画
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !image) return;

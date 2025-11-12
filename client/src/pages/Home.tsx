@@ -46,13 +46,8 @@ export default function Home() {
   };
 
   const handleCropChange = useCallback((newCropArea: CropArea) => {
-    // 左右オフセットを反映
-    const updatedCropArea = {
-      ...newCropArea,
-      lrOffset,
-    };
-    setCropArea(updatedCropArea);
-  }, [lrOffset]);
+    setCropArea(newCropArea);
+  }, []);
 
   const handleOffsetChange = useCallback((value: number[]) => {
     if (!image || !cropArea) return;
@@ -61,10 +56,6 @@ export default function Home() {
     const halfWidth = image.width / 2;
     
     // 境界チェック
-    const leftX = cropArea.x - newOffset / 2;
-    const rightX = cropArea.x + newOffset / 2;
-    
-    // 左目が範囲内かチェック
     const maxLeftOffset = Math.min(
       cropArea.x * 2,
       (halfWidth - cropArea.x - cropArea.width) * 2
@@ -76,13 +67,13 @@ export default function Home() {
     setLrOffset(clampedOffset);
     
     // cropAreaを更新
-    if (cropArea) {
-      const updatedCropArea = {
-        ...cropArea,
+    setCropArea(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
         lrOffset: clampedOffset,
       };
-      setCropArea(updatedCropArea);
-    }
+    });
   }, [image, cropArea]);
 
   const handleGeneratePreview = async () => {
@@ -269,6 +260,7 @@ export default function Home() {
                   image={image}
                   aspectRatio={aspectRatio}
                   viewMode={viewMode}
+                  lrOffset={lrOffset}
                   onCropChange={handleCropChange}
                 />
                   <div className="mt-4 space-y-2">
