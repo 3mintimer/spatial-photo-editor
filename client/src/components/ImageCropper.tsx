@@ -19,6 +19,7 @@ export function ImageCropper({ image, aspectRatio, viewMode, onCropChange }: Ima
     y: 0,
     width: 0,
     height: 0,
+    lrOffset: 0,
   });
 
   // アスペクト比の数値を取得
@@ -67,6 +68,7 @@ export function ImageCropper({ image, aspectRatio, viewMode, onCropChange }: Ima
       y: (displayHeight - cropHeight) / 2,
       width: cropWidth,
       height: cropHeight,
+      lrOffset: cropArea.lrOffset || 0,
     };
 
     setCropArea(newCropArea);
@@ -389,6 +391,7 @@ export function ImageCropper({ image, aspectRatio, viewMode, onCropChange }: Ima
         y: newY,
         width: newWidth,
         height: newHeight,
+        lrOffset: cropArea.lrOffset,
       };
 
       setCropArea(newCropArea);

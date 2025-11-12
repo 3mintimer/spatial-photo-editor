@@ -7,6 +7,7 @@ export interface CropArea {
   y: number;
   width: number;
   height: number;
+  lrOffset: number; // 左右オフセット（ピクセル）
 }
 
 export type AspectRatio = 'original' | '4:3' | '16:9';
@@ -84,6 +85,10 @@ export async function cropSideBySideImage(
 ): Promise<{ left: Blob; right: Blob; combined: Blob }> {
   const halfWidth = image.width / 2;
   
+  // 左右オフセットを考慮
+  const leftOffsetX = cropArea.x - cropArea.lrOffset / 2;
+  const rightOffsetX = cropArea.x + cropArea.lrOffset / 2;
+  
   // 左目用画像のトリミング
   const leftCanvas = document.createElement('canvas');
   leftCanvas.width = cropArea.width;
@@ -93,7 +98,7 @@ export async function cropSideBySideImage(
   
   leftCtx.drawImage(
     image,
-    cropArea.x,
+    leftOffsetX,
     cropArea.y,
     cropArea.width,
     cropArea.height,
@@ -103,7 +108,7 @@ export async function cropSideBySideImage(
     cropArea.height
   );
   
-  // 右目用画像のトリミング（同じ位置だが、右半分から）
+  // 右目用画像のトリミング（右半分から、オフセット適用）
   const rightCanvas = document.createElement('canvas');
   rightCanvas.width = cropArea.width;
   rightCanvas.height = cropArea.height;
@@ -112,7 +117,7 @@ export async function cropSideBySideImage(
   
   rightCtx.drawImage(
     image,
-    halfWidth + cropArea.x,
+    halfWidth + rightOffsetX,
     cropArea.y,
     cropArea.width,
     cropArea.height,

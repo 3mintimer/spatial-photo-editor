@@ -1,7 +1,9 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ImageCropper } from '@/components/ImageCropper';
@@ -17,6 +19,8 @@ export default function Home() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('original');
   const [viewMode, setViewMode] = useState<ViewMode>('single');
   const [cropArea, setCropArea] = useState<CropArea | null>(null);
+  const [lrOffset, setLrOffset] = useState<number>(0);
+  const [maxOffset, setMaxOffset] = useState<number>(500);
   const [previewBlobs, setPreviewBlobs] = useState<{ left: Blob; right: Blob; combined: Blob } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -40,6 +44,46 @@ export default function Home() {
       console.error(error);
     }
   };
+
+  const handleCropChange = useCallback((newCropArea: CropArea) => {
+    // 左右オフセットを反映
+    const updatedCropArea = {
+      ...newCropArea,
+      lrOffset,
+    };
+    setCropArea(updatedCropArea);
+  }, [lrOffset]);
+
+  const handleOffsetChange = useCallback((value: number[]) => {
+    if (!image || !cropArea) return;
+    
+    const newOffset = value[0];
+    const halfWidth = image.width / 2;
+    
+    // 境界チェック
+    const leftX = cropArea.x - newOffset / 2;
+    const rightX = cropArea.x + newOffset / 2;
+    
+    // 左目が範囲内かチェック
+    const maxLeftOffset = Math.min(
+      cropArea.x * 2,
+      (halfWidth - cropArea.x - cropArea.width) * 2
+    );
+    
+    // オフセットを制限
+    const clampedOffset = Math.max(-maxLeftOffset, Math.min(maxLeftOffset, newOffset));
+    
+    setLrOffset(clampedOffset);
+    
+    // cropAreaを更新
+    if (cropArea) {
+      const updatedCropArea = {
+        ...cropArea,
+        lrOffset: clampedOffset,
+      };
+      setCropArea(updatedCropArea);
+    }
+  }, [image, cropArea]);
 
   const handleGeneratePreview = async () => {
     if (!image || !cropArea) {
@@ -183,17 +227,50 @@ export default function Home() {
                         全体モード
                       </Label>
                     </div>
-                  </RadioGroup>
-                </div>
+                </RadioGroup>
+              </div>
 
-                {/* クロッパー */}
+              {/* 左右オフセット調整 */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>左右オフセット: {lrOffset}px</Label>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="maxOffset" className="text-sm text-muted-foreground">
+                      最大値:
+                    </Label>
+                    <Input
+                      id="maxOffset"
+                      type="number"
+                      value={maxOffset}
+                      onChange={(e) => setMaxOffset(Number(e.target.value))}
+                      className="w-20 h-8"
+                      min={100}
+                      max={2000}
+                    />
+                  </div>
+                </div>
+                <Slider
+                  value={[lrOffset]}
+                  onValueChange={handleOffsetChange}
+                  min={-maxOffset}
+                  max={maxOffset}
+                  step={1}
+                  className="w-full"
+                  disabled={!image}
+                />
+                <p className="text-xs text-muted-foreground">
+                  マイナス: 左右が近づく（収束） / プラス: 左右が離れる（発散）
+                </p>
+              </div>
+
+              {/* クロッパー */}
                 <div className="bg-card rounded-lg p-4 border border-border">
-                  <ImageCropper
-                    image={image}
-                    aspectRatio={aspectRatio}
-                    viewMode={viewMode}
-                    onCropChange={setCropArea}
-                  />
+                <ImageCropper
+                  image={image}
+                  aspectRatio={aspectRatio}
+                  viewMode={viewMode}
+                  onCropChange={handleCropChange}
+                />
                   <div className="mt-4 space-y-2">
                     <p className="text-sm text-muted-foreground text-center">
                       ■ トリミング領域をドラッグで移動できます
