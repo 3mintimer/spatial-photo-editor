@@ -137,23 +137,27 @@ export function ImageCropper({ image, aspectRatio, viewMode, lrOffset, onCropCha
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // トリミング領域をクリア（左側）
+    // 左右オフセットを考慮したトリミング領域
+    const leftOffsetX = cropArea.x - cropArea.lrOffset / 2;
+    const rightOffsetX = cropArea.x + cropArea.lrOffset / 2;
+    
     const scaledCropX = cropArea.x * scale;
     const scaledCropY = cropArea.y * scale;
     const scaledCropWidth = cropArea.width * scale;
     const scaledCropHeight = cropArea.height * scale;
+    const scaledLeftOffsetX = leftOffsetX * scale;
 
-    ctx.clearRect(scaledCropX, scaledCropY, scaledCropWidth, scaledCropHeight);
+    ctx.clearRect(scaledLeftOffsetX, scaledCropY, scaledCropWidth, scaledCropHeight);
     
-    // トリミング領域を再描画
+    // 左目用トリミング領域を再描画（オフセット適用）
     if (viewMode === 'single') {
       ctx.drawImage(
         image,
-        cropArea.x,
+        leftOffsetX,
         cropArea.y,
         cropArea.width,
         cropArea.height,
-        scaledCropX,
+        scaledLeftOffsetX,
         scaledCropY,
         scaledCropWidth,
         scaledCropHeight
@@ -161,29 +165,29 @@ export function ImageCropper({ image, aspectRatio, viewMode, lrOffset, onCropCha
     } else {
       ctx.drawImage(
         image,
-        cropArea.x,
+        leftOffsetX,
         cropArea.y,
         cropArea.width,
         cropArea.height,
-        scaledCropX,
+        scaledLeftOffsetX,
         scaledCropY,
         scaledCropWidth,
         scaledCropHeight
       );
     }
 
-    // トリミング領域の枠線を描画
+    // 左目用トリミング領域の枠線を描画
     ctx.strokeStyle = '#3b82f6';
     ctx.lineWidth = 3;
-    ctx.strokeRect(scaledCropX, scaledCropY, scaledCropWidth, scaledCropHeight);
+    ctx.strokeRect(scaledLeftOffsetX, scaledCropY, scaledCropWidth, scaledCropHeight);
 
-    // リサイズハンドルを描画
+    // 左目用リサイズハンドルを描画
     const handleSize = 20;
     const handles = [
-      { x: scaledCropX, y: scaledCropY }, // 左上
-      { x: scaledCropX + scaledCropWidth, y: scaledCropY }, // 右上
-      { x: scaledCropX, y: scaledCropY + scaledCropHeight }, // 左下
-      { x: scaledCropX + scaledCropWidth, y: scaledCropY + scaledCropHeight }, // 右下
+      { x: scaledLeftOffsetX, y: scaledCropY }, // 左上
+      { x: scaledLeftOffsetX + scaledCropWidth, y: scaledCropY }, // 右上
+      { x: scaledLeftOffsetX, y: scaledCropY + scaledCropHeight }, // 左下
+      { x: scaledLeftOffsetX + scaledCropWidth, y: scaledCropY + scaledCropHeight }, // 右下
     ];
 
     ctx.fillStyle = '#3b82f6';
@@ -196,29 +200,29 @@ export function ImageCropper({ image, aspectRatio, viewMode, lrOffset, onCropCha
       );
     });
 
-    // 右側のトリミング領域も表示（全体モードの場合）
+    // 右側のトリミング領域も表示（全体モードの場合、オフセット適用）
     if (viewMode === 'full') {
-      const rightCropX = (halfWidth + cropArea.x) * scale;
-      ctx.clearRect(rightCropX, scaledCropY, scaledCropWidth, scaledCropHeight);
+      const scaledRightOffsetX = (halfWidth + rightOffsetX) * scale;
+      ctx.clearRect(scaledRightOffsetX, scaledCropY, scaledCropWidth, scaledCropHeight);
       ctx.drawImage(
         image,
-        halfWidth + cropArea.x,
+        halfWidth + rightOffsetX,
         cropArea.y,
         cropArea.width,
         cropArea.height,
-        rightCropX,
+        scaledRightOffsetX,
         scaledCropY,
         scaledCropWidth,
         scaledCropHeight
       );
-      ctx.strokeRect(rightCropX, scaledCropY, scaledCropWidth, scaledCropHeight);
+      ctx.strokeRect(scaledRightOffsetX, scaledCropY, scaledCropWidth, scaledCropHeight);
       
       // 右側のハンドルも描画
       const rightHandles = [
-        { x: rightCropX, y: scaledCropY },
-        { x: rightCropX + scaledCropWidth, y: scaledCropY },
-        { x: rightCropX, y: scaledCropY + scaledCropHeight },
-        { x: rightCropX + scaledCropWidth, y: scaledCropY + scaledCropHeight },
+        { x: scaledRightOffsetX, y: scaledCropY },
+        { x: scaledRightOffsetX + scaledCropWidth, y: scaledCropY },
+        { x: scaledRightOffsetX, y: scaledCropY + scaledCropHeight },
+        { x: scaledRightOffsetX + scaledCropWidth, y: scaledCropY + scaledCropHeight },
       ];
       rightHandles.forEach(handle => {
         ctx.fillRect(
