@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -91,6 +91,21 @@ export default function Home() {
       console.error(error);
     }
   };
+
+  // cropAreaが変更されたときに自動的にプレビューを更新
+  useEffect(() => {
+    if (image && cropArea && cropArea.width > 0) {
+      const updatePreview = async () => {
+        try {
+          const blobs = await cropSideBySideImage(image, cropArea);
+          setPreviewBlobs(blobs);
+        } catch (error) {
+          console.error('プレビューの更新に失敗しました', error);
+        }
+      };
+      updatePreview();
+    }
+  }, [image, cropArea]);
 
   const handleExport = () => {
     if (!previewBlobs) {
@@ -271,17 +286,13 @@ export default function Home() {
                       ■ 青いハンドル（四隅）をドラッグでサイズ変更できます
                     </p>
                   </div>
+                    {/* 自動プレビューの説明 */}
+                <div className="text-center py-2">
+                  <p className="text-sm text-muted-foreground">
+                    トリミング範囲や左右オフセットを変更すると、自動的にプレビューが更新されます
+                  </p>
                 </div>
-
-                {/* プレビュー生成ボタン */}
-                <Button
-                  onClick={handleGeneratePreview}
-                  className="w-full"
-                  disabled={!cropArea}
-                >
-                  <Eye className="w-4 h-4 mr-2" />
-                  プレビューを生成
-                </Button>
+              </div>
               </CardContent>
             </Card>
           )}
