@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -8,13 +9,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ImageCropper } from '@/components/ImageCropper';
 import { loadImage, cropSideBySideImage, downloadBlob, type AspectRatio, type CropArea } from '@/lib/imageUtils';
-import { Upload, Download, Eye, Scissors } from 'lucide-react';
+import { Upload, Download, Eye, Scissors, Languages } from 'lucide-react';
 import { toast } from 'sonner';
 import { APP_TITLE } from '@/const';
 
 type ViewMode = 'single' | 'full';
 
 export default function Home() {
+  const { t, i18n } = useTranslation();
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('original');
   const [viewMode, setViewMode] = useState<ViewMode>('single');
@@ -24,23 +26,24 @@ export default function Home() {
   const [previewBlobs, setPreviewBlobs] = useState<{ left: Blob; right: Blob; combined: Blob } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const toggleLanguage = () => {
+    const newLang = i18n.language === 'ja' ? 'en' : 'ja';
+    i18n.changeLanguage(newLang);
+    localStorage.setItem('language', newLang);
+  };
+
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // 画像ファイルのチェック
-    if (!file.type.startsWith('image/')) {
-      toast.error('画像ファイルを選択してください');
-      return;
-    }
-
     try {
       const img = await loadImage(file);
       setImage(img);
+      setCropArea(null);
       setPreviewBlobs(null);
-      toast.success('画像を読み込みました');
+      setLrOffset(0);
     } catch (error) {
-      toast.error('画像の読み込みに失敗しました');
+      toast.error(t('previewFailed'));
       console.error(error);
     }
   };
@@ -78,16 +81,16 @@ export default function Home() {
 
   const handleGeneratePreview = async () => {
     if (!image || !cropArea) {
-      toast.error('画像とトリミング領域が必要です');
+      toast.error(t('imageRequired'));
       return;
     }
 
     try {
       const blobs = await cropSideBySideImage(image, cropArea);
       setPreviewBlobs(blobs);
-      toast.success('プレビューを生成しました');
+      toast.success(t('previewGenerated'));
     } catch (error) {
-      toast.error('プレビューの生成に失敗しました');
+      toast.error(t('previewFailed'));
       console.error(error);
     }
   };
@@ -100,37 +103,48 @@ export default function Home() {
           const blobs = await cropSideBySideImage(image, cropArea);
           setPreviewBlobs(blobs);
         } catch (error) {
-          console.error('プレビューの更新に失敗しました', error);
+          console.error(t('previewFailed'), error);
         }
       };
       updatePreview();
     }
-  }, [image, cropArea]);
+  }, [image, cropArea, t]);
 
   const handleExport = () => {
     if (!previewBlobs) {
-      toast.error('まずプレビューを生成してください');
+      toast.error(t('generatePreviewFirst'));
       return;
     }
 
     try {
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      downloadBlob(previewBlobs.combined, `spatial-photo-${timestamp}.png`);
-      toast.success('画像をダウンロードしました');
+      downloadBlob(previewBlobs.combined, 'spatial-photo-cropped.jpg');
+      toast.success(t('exportSuccess'));
     } catch (error) {
-      toast.error('ダウンロードに失敗しました');
+      toast.error(t('exportFailed'));
       console.error(error);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="container py-8">
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto py-8 px-4">
+        {/* 言語切り替えボタン */}
+        <div className="flex justify-end mb-4">
+          <Button
+            onClick={toggleLanguage}
+            variant="outline"
+            size="sm"
+          >
+            <Languages className="w-4 h-4 mr-2" />
+            {i18n.language === 'ja' ? 'English' : '日本語'}
+          </Button>
+        </div>
+
         {/* ヘッダー */}
         <div className="mb-8 text-center">
-          <h1 className="text-4xl font-bold mb-2">{APP_TITLE}</h1>
+          <h1 className="text-4xl font-bold mb-2">{t('title')}</h1>
           <p className="text-muted-foreground">
-            XREAL Beam Proで撮影した空間写真をトリミングして編集
+            {t('subtitle')}
           </p>
         </div>
 
@@ -141,10 +155,10 @@ export default function Home() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Upload className="w-5 h-5" />
-                ステップ1: 画像をアップロード
+                {t('step1')}
               </CardTitle>
               <CardDescription>
-                Side-by-Side形式の空間写真を選択してください（HEIC、PNG、JPEGなど）
+                {t('step1Desc')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -161,11 +175,11 @@ export default function Home() {
                 className="w-full"
               >
                 <Upload className="w-4 h-4 mr-2" />
-                画像を選択
+                {t('selectImage')}
               </Button>
               {image && (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  画像サイズ: {image.width} × {image.height}px
+                  {i18n.language === 'ja' ? `画像サイズ: ${image.width} × ${image.height}px` : `Image size: ${image.width} × ${image.height}px`}
                 </p>
               )}
             </CardContent>
@@ -177,83 +191,51 @@ export default function Home() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Scissors className="w-5 h-5" />
-                  ステップ2: トリミング設定
+                  {t('step2')}
                 </CardTitle>
-                <CardDescription>
-                  アスペクト比と表示モードを選択し、トリミング範囲をドラッグして調整
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {/* アスペクト比選択 */}
-                <div className="space-y-2">
-                  <Label>アスペクト比（片目あたり）</Label>
-                  <RadioGroup
-                    value={aspectRatio}
-                    onValueChange={(value) => setAspectRatio(value as AspectRatio)}
-                    className="flex gap-4"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="original" id="original" />
-                      <Label htmlFor="original" className="cursor-pointer">
-                        オリジナル
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="4:3" id="4:3" />
-                      <Label htmlFor="4:3" className="cursor-pointer">
-                        4:3
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="16:9" id="16:9" />
-                      <Label htmlFor="16:9" className="cursor-pointer">
-                        16:9
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-
-                {/* 表示モード選択 */}
-                <div className="space-y-2">
-                  <Label>表示モード</Label>
-                  <RadioGroup
-                    value={viewMode}
-                    onValueChange={(value) => setViewMode(value as ViewMode)}
-                    className="flex gap-4"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="single" id="single" />
-                      <Label htmlFor="single" className="cursor-pointer">
-                        片目モード
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="full" id="full" />
-                      <Label htmlFor="full" className="cursor-pointer">
-                        全体モード
-                      </Label>
-                    </div>
+              {/* アスペクト比選択 */}
+              <div className="space-y-2">
+                <Label>{t('aspectRatio')}</Label>
+                <RadioGroup
+                  value={aspectRatio}
+                  onValueChange={(value) => setAspectRatio(value as AspectRatio)}
+                  className="flex gap-4"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="original" id="original" />
+                    <Label htmlFor="original">{t('original')}</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="4:3" id="4:3" />
+                    <Label htmlFor="4:3">4:3</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="16:9" id="16:9" />
+                    <Label htmlFor="16:9">16:9</Label>
+                  </div>
                 </RadioGroup>
               </div>
 
-              {/* 左右オフセット調整 */}
+              {/* 表示モード選択 */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>左右オフセット: {lrOffset}px</Label>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="maxOffset" className="text-sm text-muted-foreground">
-                      最大値:
-                    </Label>
-                    <Input
-                      id="maxOffset"
-                      type="number"
-                      value={maxOffset}
-                      onChange={(e) => setMaxOffset(Number(e.target.value))}
-                      className="w-20 h-8"
-                      min={100}
-                      max={2000}
-                    />
-                  </div>
+                <Label>{t('viewMode')}</Label>
+                <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)}>
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="single">{t('singleEye')}</TabsTrigger>
+                    <TabsTrigger value="full">{t('fullView')}</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+
+              {/* 左右オフセット調整 */}
+              <div className="space-y-4">
+                <div>
+                  <Label>{t('lrOffset')}: {lrOffset}px</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {t('lrOffsetDesc')}
+                  </p>
                 </div>
                 <Slider
                   value={[lrOffset]}
@@ -262,11 +244,22 @@ export default function Home() {
                   max={maxOffset}
                   step={1}
                   className="w-full"
-                  disabled={!image}
                 />
-                <p className="text-xs text-muted-foreground">
-                  マイナス: 左右が近づく（収束） / プラス: 左右が離れる（発散）
-                </p>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="maxOffset" className="text-sm whitespace-nowrap">
+                    {t('maxOffsetRange')}:
+                  </Label>
+                  <Input
+                    id="maxOffset"
+                    type="number"
+                    value={maxOffset}
+                    onChange={(e) => setMaxOffset(Math.max(100, parseInt(e.target.value) || 500))}
+                    className="w-24"
+                    min={100}
+                    step={100}
+                  />
+                  <span className="text-sm text-muted-foreground">px</span>
+                </div>
               </div>
 
               {/* クロッパー */}
@@ -280,16 +273,16 @@ export default function Home() {
                 />
                   <div className="mt-4 space-y-2">
                     <p className="text-sm text-muted-foreground text-center">
-                      ■ トリミング領域をドラッグで移動できます
+                      {t('dragToMove')}
                     </p>
                     <p className="text-sm text-muted-foreground text-center">
-                      ■ 青いハンドル（四隅）をドラッグでサイズ変更できます
+                      {t('dragHandles')}
                     </p>
                   </div>
                     {/* 自動プレビューの説明 */}
                 <div className="text-center py-2">
                   <p className="text-sm text-muted-foreground">
-                    トリミング範囲や左右オフセットを変更すると、自動的にプレビューが更新されます
+                    {t('autoPreview')}
                   </p>
                 </div>
               </div>
@@ -303,45 +296,38 @@ export default function Home() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Eye className="w-5 h-5" />
-                  ステップ3: プレビューとエクスポート
+                  {t('step3')}
                 </CardTitle>
-                <CardDescription>
-                  トリミング結果を確認してダウンロード
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Tabs defaultValue="combined" className="w-full">
-                  <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="combined">結合画像</TabsTrigger>
-                    <TabsTrigger value="left">左目</TabsTrigger>
-                    <TabsTrigger value="right">右目</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="combined" className="mt-4">
-                    <img
-                      src={URL.createObjectURL(previewBlobs.combined)}
-                      alt="結合プレビュー"
-                      className="w-full rounded-lg border border-border"
-                    />
-                  </TabsContent>
-                  <TabsContent value="left" className="mt-4">
+                {/* プレビュー画像 */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label className="mb-2 block">{t('leftEye')}</Label>
                     <img
                       src={URL.createObjectURL(previewBlobs.left)}
-                      alt="左目プレビュー"
-                      className="w-full rounded-lg border border-border"
+                      alt="Left eye preview"
+                      className="w-full rounded-lg border"
                     />
-                  </TabsContent>
-                  <TabsContent value="right" className="mt-4">
+                  </div>
+                  <div>
+                    <Label className="mb-2 block">{t('rightEye')}</Label>
                     <img
                       src={URL.createObjectURL(previewBlobs.right)}
-                      alt="右目プレビュー"
-                      className="w-full rounded-lg border border-border"
+                      alt="Right eye preview"
+                      className="w-full rounded-lg border"
                     />
-                  </TabsContent>
-                </Tabs>
+                  </div>
+                </div>
 
-                <Button onClick={handleExport} className="w-full" size="lg">
-                  <Download className="w-4 h-4 mr-2" />
-                  ダウンロード
+                {/* エクスポートボタン */}
+                <Button
+                  onClick={handleExport}
+                  className="w-full"
+                  size="lg"
+                >
+                  <Download className="mr-2 h-5 w-5" />
+                  {t('exportImage')}
                 </Button>
               </CardContent>
             </Card>
@@ -349,25 +335,20 @@ export default function Home() {
         </div>
 
         {/* フッター */}
-        <div className="mt-12 text-center space-y-4">
-          <div className="border-t border-border pt-8">
-            <h2 className="text-2xl font-bold mb-2">あなたもオリジナルツールを作ってみませんか？</h2>
-            <p className="text-muted-foreground mb-4">
-              このツールはManusを使って作成されました。
-              <br />
-              プログラミング知識がなくても、AIがあなたのアイデアを形にします。
+        <footer className="mt-16 py-8 border-t border-border">
+          <div className="text-center space-y-4">
+            <h2 className="text-2xl font-bold">{t('createYourOwn')}</h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              {t('madeWithManus')}<br />
+              {t('aiHelps')}
             </p>
-            <Button asChild variant="default" size="lg">
-              <a
-                href="https://manus.im/invitation/U1EVJ7PZ4GPWGME"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Manusを試してみる
+            <Button asChild size="lg" className="mt-4">
+              <a href="https://manus.im/invitation/U1EVJ7PZ4GPWGME" target="_blank" rel="noopener noreferrer">
+                {t('tryManus')}
               </a>
             </Button>
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   );
